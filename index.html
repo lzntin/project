@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vibe Collect Pro - 專業收藏管理與分享</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap');
+        
+        :root {
+            --m-green: #5F7161;
+            --m-olive: #939B62;
+            --m-deep: #3D5656;
+            --m-sand: #EFEAD8;
+            --m-bg: #F8F7F4;
+        }
+
+        body { 
+            font-family: 'Noto Sans TC', sans-serif; 
+            background-color: var(--m-bg); 
+            color: var(--m-deep); 
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .page-content { display: none; }
+        .page-content.active { display: block; animation: fadeIn 0.2s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .morandi-card {
+            background: #FFFFFF;
+            border: 1px solid #EAE7E2;
+            border-radius: 1.5rem;
+            transition: all 0.2s;
+            overflow: hidden;
+        }
+        .morandi-card:hover { transform: translateY(-4px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05); }
+
+        .floating-add {
+            position: fixed;
+            right: 1.5rem;
+            bottom: 6rem;
+            width: 3.5rem;
+            height: 3.5rem;
+            background: var(--m-deep);
+            color: white;
+            border-radius: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            box-shadow: 0 8px 20px rgba(61, 86, 86, 0.3);
+            cursor: pointer;
+            z-index: 40;
+        }
+
+        .bottom-nav {
+            background: #FFFFFF;
+            border-top: 1px solid #EAE7E2;
+            height: 5rem;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        .nav-btn { color: #D0C9C0; text-align: center; font-size: 10px; font-weight: bold; cursor: pointer; }
+        .nav-btn.active { color: var(--m-deep); }
+
+        .modal { 
+            display: none; 
+            position: fixed; 
+            top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0, 0, 0, 0.5); 
+            backdrop-filter: blur(4px); 
+            z-index: 100; 
+            align-items: center; 
+            justify-content: center; 
+        }
+        .modal.active { display: flex; }
+
+        .category-tag {
+            padding: 0.5rem 1.2rem;
+            border-radius: 2rem;
+            font-size: 0.75rem;
+            background: white;
+            border: 1px solid #EAE7E2;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+        .category-tag.active { background: var(--m-deep); color: white; border-color: var(--m-deep); }
+
+        .add-category-btn {
+            padding: 0.5rem 0.8rem;
+            border-radius: 2rem;
+            font-size: 0.75rem;
+            background: #F0EEE9;
+            color: var(--m-deep);
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .img-preview {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 1.2rem;
+            background: #F0EEE9;
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        
+        .share-item-checkbox {
+            appearance: none;
+            width: 1.2rem;
+            height: 1.2rem;
+            border: 2px solid #D0C9C0;
+            border-radius: 0.3rem;
+            cursor: pointer;
+            position: relative;
+        }
+        .share-item-checkbox:checked {
+            background-color: var(--m-deep);
+            border-color: var(--m-deep);
+        }
+        .share-item-checkbox:checked::after {
+            content: '✓';
+            color: white;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 登入介面 -->
+    <div id="auth-screen" class="fixed inset-0 bg-[#3D5656] z-[200] flex items-center justify-center p-6">
+        <div class="bg-[#F8F7F4] p-10 rounded-[2.5rem] shadow-2xl max-w-sm w-full text-center">
+            <h1 class="text-2xl font-black text-[#3D5656] mb-2 tracking-widest">VIBE COLLECT</h1>
+            <p class="text-[10px] text-[#939B62] mb-10 tracking-widest uppercase">Professional Manager</p>
+            <div class="space-y-4">
+                <button id="google-login-btn" class="w-full p-4 bg-white border border-[#EAE7E2] text-[#3D5656] rounded-2xl font-bold text-sm shadow-sm active:scale-95 transition-transform flex items-center justify-center space-x-3">
+                    <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-5 h-5">
+                    <span>Google 帳號登入</span>
+                </button>
+                <button id="guest-login-btn" class="w-full p-4 bg-transparent border border-[#939B62] text-[#939B62] rounded-2xl font-bold text-sm active:scale-95 transition-transform">
+                    以訪客身份繼續
+                </button>
+                <p id="auth-status-msg" class="text-[10px] text-[#939B62] pt-2">請選擇登入方式</p>
+                <div id="auth-error-box" class="hidden mt-4 p-4 bg-red-50 border border-red-100 rounded-xl text-left">
+                    <p id="auth-error-msg" class="text-[11px] text-red-600 leading-relaxed"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主應用介面 -->
+    <div id="app-interface" class="hidden flex flex-col h-full">
+        <header class="h-16 flex items-center justify-between px-6 bg-white border-b border-[#EAE7E2] shrink-0">
+            <div class="flex items-center space-x-2">
+                <div class="w-7 h-7 bg-[#3D5656] rounded-md"></div>
+                <span class="text-[11px] font-black tracking-[0.2em] text-[#3D5656]">VIBE COLLECT</span>
+            </div>
+            <div id="header-rate" class="text-[9px] font-bold text-[#939B62] bg-[#F0EEE9] px-3 py-1 rounded-full" data-i18n="syncing">雲端同步中</div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-6 bg-[#F8F7F4]">
+            <section id="page-dashboard" class="page-content active">
+                <div class="flex flex-col mb-6">
+                    <h2 class="text-2xl font-black text-[#3D5656] mb-4" data-i18n="my_collection">我的珍藏</h2>
+                    <div class="flex items-center space-x-2 overflow-x-auto pb-2 no-scrollbar">
+                        <div id="filter-bar" class="flex space-x-2"></div>
+                        <div id="add-category-nav" class="add-category-btn">＋</div>
+                    </div>
+                </div>
+                <div id="item-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </section>
+
+            <section id="page-favorite" class="page-content">
+                <h2 class="text-2xl font-black text-[#3D5656] mb-6" data-i18n="favorite_items">最愛藏品</h2>
+                <div id="favorite-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </section>
+
+            <section id="page-share" class="page-content">
+                <div class="max-w-2xl mx-auto">
+                    <h2 class="text-2xl font-black text-[#3D5656] mb-2" data-i18n="friend_share">好友分享</h2>
+                    <p class="text-[11px] text-[#939B62] mb-8 uppercase tracking-widest font-bold" data-i18n="friend_share_desc">與好友交流你的收藏品味</p>
+                    <div class="morandi-card p-6 mb-8">
+                        <label class="block text-[10px] font-black text-[#3D5656] mb-2 tracking-widest uppercase">1. <span data-i18n="enter_friend_email">輸入好友 Gmail</span></label>
+                        <input type="email" id="share-target-email" placeholder="example@gmail.com" class="w-full p-4 bg-[#F8F7F4] rounded-2xl text-sm outline-none border border-transparent focus:border-[#939B62] mb-6">
+                        <label class="block text-[10px] font-black text-[#3D5656] mb-2 tracking-widest uppercase">2. <span data-i18n="select_share_items">選擇要分享的收藏品</span></label>
+                        <div id="share-items-list" class="space-y-3 max-h-60 overflow-y-auto pr-2 no-scrollbar"></div>
+                        <button id="confirm-share-btn" class="w-full mt-6 py-4 bg-[#5F7161] text-white rounded-2xl font-bold text-sm hover:bg-[#3D5656] transition-colors shadow-lg active:scale-95" data-i18n="send_share_btn">送出分享邀請</button>
+                        <p id="share-status" class="text-center mt-3 text-[10px] font-bold text-[#939B62]"></p>
+                    </div>
+                    <h3 class="text-xs font-black text-[#3D5656] mb-4 tracking-[0.2em] uppercase" data-i18n="received_shares_title">來自好友的分享</h3>
+                    <div id="received-shares" class="space-y-4 pb-10"></div>
+                </div>
+            </section>
+
+            <section id="page-trash" class="page-content">
+                <h2 class="text-2xl font-black text-[#3D5656] mb-6" data-i18n="trash_bin">回收站</h2>
+                <div id="trash-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </section>
+
+            <section id="page-settings" class="page-content">
+                <div class="max-w-md mx-auto space-y-6">
+                    <h2 class="text-2xl font-black text-[#3D5656] mb-6" data-i18n="settings_title">帳號與設定</h2>
+                    <div class="morandi-card p-6 mb-6">
+                        <div class="flex items-center space-x-4">
+                            <div id="u-avatar" class="w-14 h-14 bg-[#D0C9C0] rounded-full flex items-center justify-center text-white text-xl font-bold">?</div>
+                            <div>
+                                <p id="u-name" class="font-bold text-base">載入中...</p>
+                                <p id="u-id" class="text-[10px] text-[#939B62] font-mono"></p>
+                                <p id="u-type" class="text-[9px] bg-[#EAE7E2] px-2 py-0.5 rounded inline-block mt-1"></p>
+                            </div>
+                        </div>
+                    </div>
+                    <button id="logout-btn" class="w-full py-4 bg-red-50 text-red-600 rounded-2xl font-bold text-xs" data-i18n="logout_btn">安全登出</button>
+                </div>
+            </section>
+        </main>
+
+        <div id="add-btn" class="floating-add">＋</div>
+
+        <nav class="bottom-nav">
+            <button onclick="window.switchPage('dashboard')" class="nav-btn active" id="btn-dashboard" data-i18n="nav_home">首頁</button>
+            <button onclick="window.switchPage('favorite')" class="nav-btn" id="btn-favorite" data-i18n="nav_fav">最愛</button>
+            <button onclick="window.switchPage('share')" class="nav-btn" id="btn-share" data-i18n="nav_share">分享</button>
+            <button onclick="window.switchPage('trash')" class="nav-btn" id="btn-trash" data-i18n="nav_trash">回收</button>
+            <button onclick="window.switchPage('settings')" class="nav-btn" id="btn-settings" data-i18n="nav_settings">設定</button>
+        </nav>
+    </div>
+
+    <!-- 收藏品新增彈窗 -->
+    <div id="item-modal" class="modal">
+        <div class="bg-white w-full max-w-sm rounded-[2.5rem] p-8 shadow-2xl mx-4">
+            <h3 id="modal-label" class="text-xs font-black mb-6 text-[#3D5656] text-center tracking-[0.3em]" data-i18n="record_collection">記錄珍藏</h3>
+            <input type="hidden" id="item-id">
+            <div class="space-y-4 overflow-y-auto max-h-[60vh] px-1">
+                <div class="text-center">
+                    <img id="img-preview" src="" class="img-preview mb-3 hidden">
+                    <label class="block w-full p-6 bg-[#F8F7F4] rounded-2xl text-[10px] font-bold text-[#939B62] cursor-pointer border-2 border-dashed border-[#EAE7E2]">
+                        <span data-i18n="click_upload">點擊上傳照片</span>
+                        <input type="file" id="file-input" accept="image/*" class="hidden">
+                    </label>
+                </div>
+                <div class="grid grid-cols-4 gap-2" id="cat-picker"></div>
+                <input type="hidden" id="item-cat" value="其他">
+                <input type="text" id="item-name" placeholder="藏品名稱" data-i18n-placeholder="placeholder_name" class="w-full p-4 bg-[#F8F7F4] rounded-2xl text-xs outline-none">
+                <input type="number" id="item-price" placeholder="金額 (TWD)" data-i18n-placeholder="placeholder_price" class="w-full p-4 bg-[#F8F7F4] rounded-2xl text-xs outline-none">
+                <textarea id="item-memo" placeholder="備註..." data-i18n-placeholder="placeholder_memo" class="w-full p-4 bg-[#F8F7F4] rounded-2xl text-xs outline-none h-20"></textarea>
+            </div>
+            <div class="flex space-x-3 mt-8">
+                <button onclick="window.closeModal()" class="flex-1 py-4 bg-[#EAE7E2] text-[#3D5656] rounded-2xl font-bold text-xs" data-i18n="cancel_btn">取消</button>
+                <button id="save-item-btn" class="flex-2 py-4 bg-[#3D5656] text-white rounded-2xl font-bold text-xs px-8" data-i18n="save_btn">儲存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 分類新增彈窗 -->
+    <div id="category-modal" class="modal">
+        <div class="bg-white w-full max-w-xs rounded-[2rem] p-6 shadow-2xl mx-4">
+            <h3 class="text-xs font-black mb-4 text-[#3D5656] text-center tracking-widest" data-i18n="add_category_title">新增分類項目</h3>
+            <input type="text" id="new-category-name" placeholder="分類名稱" data-i18n-placeholder="placeholder_cat_name" class="w-full p-4 bg-[#F8F7F4] rounded-2xl text-xs outline-none mb-4">
+            <div class="flex space-x-2">
+                <button onclick="document.getElementById('category-modal').classList.remove('active')" class="flex-1 py-3 bg-[#EAE7E2] text-[#3D5656] rounded-xl font-bold text-[10px]" data-i18n="cancel_btn">取消</button>
+                <button id="confirm-add-cat" class="flex-1 py-3 bg-[#3D5656] text-white rounded-xl font-bold text-[10px]" data-i18n="add_btn">新增</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // 載入穩定版 SDK
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signInAnonymously, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, updateDoc, doc, serverTimestamp, getDocs, deleteDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+        // 套用您提供的 Firebase 授權碼
+        const firebaseConfig = {
+            apiKey: "AIzaSyBB6gOyTNDTdpEtFWm2HAQbimDolZ7bKCU",
+            authDomain: "case-7d38a.firebaseapp.com",
+            projectId: "case-7d38a",
+            storageBucket: "case-7d38a.firebasestorage.app",
+            messagingSenderId: "819392683784",
+            appId: "1:819392683784:web:775844fa8c60b31cb8d6bd",
+            measurementId: "G-0ZZ93HS6HG"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = 'case-7d38a-vibe-collect'; 
+
+        let currentUser = null;
+        let allItems = [];
+        let customCategories = [];
+        let currentFilter = '全部';
+        let currentImgBase64 = "";
+        let unsubscribeItems = null;
+        let unsubscribeReceived = null;
+        let currentLang = 'zh';
+
+        const i18n = {
+            zh: {
+                syncing: "雲端同步中", my_collection: "我的珍藏", favorite_items: "最愛藏品", friend_share: "好友分享", friend_share_desc: "與好友交流你的收藏品味", enter_friend_email: "輸入好友 Gmail", select_share_items: "選擇要分享的收藏品", send_share_btn: "送出分享邀請", received_shares_title: "來自好友的分享", trash_bin: "回收站", settings_title: "帳號與設定", logout_btn: "安全登出", nav_home: "首頁", nav_fav: "最愛", nav_share: "分享", nav_trash: "回收", nav_settings: "設定", record_collection: "記錄珍藏", click_upload: "點擊上傳照片", placeholder_name: "藏品名稱", placeholder_price: "金額 (TWD)", placeholder_memo: "備註...", cancel_btn: "取消", save_btn: "儲存", add_category_title: "新增分類項目", placeholder_cat_name: "分類名稱", add_btn: "新增", cat_all: "全部", cat_watch: "腕錶", cat_bag: "包袋", cat_art: "藝術", cat_other: "其他", no_items: "尚無收藏", no_favs: "目前沒有最愛藏品", no_trash: "回收站目前是空的", no_shares: "目前尚無好友分享藏品給你", share_to_self: "您無法分享收藏給自己", enter_email: "請輸入好友的 Gmail 帳號", select_one: "請至少勾選一個藏品", share_success: "分享成功！", share_fail: "分享失敗，請稍後再試", guest_no_share: "請先登入您的 Google 帳號"
+            },
+            en: {
+                syncing: "Cloud Syncing", my_collection: "My Collection", favorite_items: "Favorites", friend_share: "Friend Share", friend_share_desc: "Share your taste with friends", enter_friend_email: "Enter Friend's Gmail", select_share_items: "Select Items to Share", send_share_btn: "Send Share Invite", received_shares_title: "Received from Friends", trash_bin: "Trash Bin", settings_title: "Account & Settings", logout_btn: "Log Out", nav_home: "Home", nav_fav: "Fav", nav_share: "Share", nav_trash: "Trash", nav_settings: "Settings", record_collection: "Record Collection", click_upload: "Click to upload photo", placeholder_name: "Item Name", placeholder_price: "Amount (TWD)", placeholder_memo: "Memo...", cancel_btn: "Cancel", save_btn: "Save", add_category_title: "Add New Category", placeholder_cat_name: "Category Name", add_btn: "Add", cat_all: "All", cat_watch: "Watch", cat_bag: "Bag", cat_art: "Art", cat_other: "Other", no_items: "No items yet", no_favs: "No favorite items", no_trash: "Trash is empty", no_shares: "No shares yet", share_to_self: "You cannot share with yourself", enter_email: "Please enter Gmail", select_one: "Select at least one", share_success: "Shared!", share_fail: "Failed", guest_no_share: "Please log in with Google first"
+            }
+        };
+
+        function updateLanguage(lang) {
+            currentLang = lang;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18n[lang][key]) el.innerText = i18n[lang][key];
+            });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                if (i18n[lang][key]) el.placeholder = i18n[lang][key];
+            });
+            updateCategoryUI();
+            renderItems();
+            renderShareSelectionList();
+        }
+
+        // 登入按鈕事件
+        document.getElementById('google-login-btn').onclick = async () => {
+            document.getElementById('auth-status-msg').innerText = "開啟 Google 登入視窗...";
+            document.getElementById('auth-error-box').classList.add('hidden');
+            try { 
+                await signInWithPopup(auth, new GoogleAuthProvider()); 
+            } catch (e) { 
+                document.getElementById('auth-error-box').classList.remove('hidden');
+                document.getElementById('auth-error-msg').innerText = "登入失敗：" + e.message;
+                document.getElementById('auth-status-msg').innerText = "請選擇登入方式";
+            }
+        };
+
+        document.getElementById('guest-login-btn').onclick = async () => {
+            document.getElementById('auth-status-msg').innerText = "訪客登入中...";
+            try { await signInAnonymously(auth); } catch (e) { console.error(e); }
+        };
+
+        document.getElementById('logout-btn').onclick = () => signOut(auth);
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (user) {
+                document.getElementById('auth-screen').classList.add('hidden');
+                document.getElementById('app-interface').classList.remove('hidden');
+                updateProfileUI(user);
+                startSync();
+                startSyncShares();
+                updateLanguage(currentLang);
+            } else {
+                document.getElementById('auth-screen').classList.remove('hidden');
+                document.getElementById('app-interface').classList.add('hidden');
+                if (unsubscribeItems) unsubscribeItems();
+                if (unsubscribeReceived) unsubscribeReceived();
+            }
+        });
+
+        function updateProfileUI(user) {
+            document.getElementById('u-name').innerText = user.isAnonymous ? "訪客使用者" : (user.displayName || "使用者");
+            document.getElementById('u-id').innerText = user.email || `ID: ${user.uid.substring(0,8)}`;
+            document.getElementById('u-type').innerText = user.isAnonymous ? "訪客帳號" : "Google 登入";
+            if (!user.isAnonymous && user.photoURL) {
+                document.getElementById('u-avatar').innerHTML = `<img src="${user.photoURL}" class="w-full h-full rounded-full">`;
+            }
+        }
+
+        function startSync() {
+            if (!currentUser) return;
+            const ref = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'items');
+            unsubscribeItems = onSnapshot(ref, (snap) => {
+                allItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                const defaultCats = ['全部', '腕錶', '包袋', '藝術', '其他'];
+                const cats = new Set(defaultCats);
+                allItems.forEach(i => { if(i.category) cats.add(i.category) });
+                customCategories = Array.from(cats);
+                updateCategoryUI();
+                renderItems();
+                renderShareSelectionList();
+            });
+        }
+
+        function updateCategoryUI() {
+            const filterBar = document.getElementById('filter-bar');
+            const picker = document.getElementById('cat-picker');
+            const map = { '全部': 'cat_all', '腕錶': 'cat_watch', '包袋': 'cat_bag', '藝術': 'cat_art', '其他': 'cat_other' };
+            const trans = (c) => i18n[currentLang][map[c]] || c;
+
+            if (filterBar) {
+                filterBar.innerHTML = customCategories.map(cat => `
+                    <div class="category-tag ${currentFilter === cat ? 'active' : ''}" data-cat="${cat}">${trans(cat)}</div>
+                `).join('');
+            }
+            if (picker) {
+                picker.innerHTML = customCategories.filter(c => c !== '全部').map(cat => `
+                    <div class="text-[10px] py-2 border rounded-xl text-center cursor-pointer bg-white" data-val="${cat}">${trans(cat)}</div>
+                `).join('');
+            }
+            bindCategoryEvents();
+        }
+
+        function bindCategoryEvents() {
+            document.querySelectorAll('#filter-bar .category-tag').forEach(tag => {
+                tag.onclick = () => {
+                    currentFilter = tag.dataset.cat;
+                    updateCategoryUI();
+                    renderItems();
+                };
+            });
+            document.querySelectorAll('#cat-picker div').forEach(d => {
+                d.onclick = () => {
+                    document.querySelectorAll('#cat-picker div').forEach(el => el.classList.remove('bg-[#3D5656]', 'text-white'));
+                    d.classList.add('bg-[#3D5656]', 'text-white');
+                    document.getElementById('item-cat').value = d.dataset.val;
+                };
+            });
+        }
+
+        document.getElementById('add-category-nav').onclick = () => {
+            document.getElementById('category-modal').classList.add('active');
+        };
+
+        document.getElementById('confirm-add-cat').onclick = () => {
+            const name = document.getElementById('new-category-name').value.trim();
+            if (name && !customCategories.includes(name)) {
+                customCategories.push(name);
+                updateCategoryUI();
+            }
+            document.getElementById('category-modal').classList.remove('active');
+        };
+
+        function startSyncShares() {
+            if (!currentUser || !currentUser.email) return;
+            const ref = collection(db, 'artifacts', appId, 'public', 'data', 'shares');
+            unsubscribeReceived = onSnapshot(ref, (snap) => {
+                const list = document.getElementById('received-shares');
+                const myShares = snap.docs.map(d => d.data()).filter(s => s.targetEmail === currentUser.email);
+                if (myShares.length === 0) {
+                    list.innerHTML = `<p class="text-center py-10 text-[10px] text-gray-400">${i18n[currentLang].no_shares}</p>`;
+                    return;
+                }
+                list.innerHTML = myShares.map(share => `
+                    <div class="morandi-card p-4">
+                        <div class="flex items-center space-x-3 mb-3 border-b border-[#F0EEE9] pb-3">
+                            <span class="text-[10px] font-bold text-[#3D5656]">${share.senderName} 分享了珍藏</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            ${share.items.map(i => `
+                                <div class="flex flex-col space-y-1">
+                                    <img src="${i.photo || ''}" class="w-full h-20 object-cover rounded-lg bg-gray-50">
+                                    <p class="text-[9px] font-black truncate">${i.name}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `).join('');
+            });
+        }
+
+        window.renderItems = () => {
+            const grid = document.getElementById('item-grid');
+            const favGrid = document.getElementById('favorite-grid');
+            const trash = document.getElementById('trash-grid');
+            const actives = allItems.filter(i => !i.isDeleted && (currentFilter === '全部' || i.category === currentFilter));
+            const favorites = allItems.filter(i => !i.isDeleted && i.isFavorite);
+            const deletes = allItems.filter(i => i.isDeleted);
+            
+            const card = (i) => `
+                <div class="morandi-card group relative">
+                    <img src="${i.photo || 'https://via.placeholder.com/400x300'}" class="w-full h-40 object-cover">
+                    <div class="p-4">
+                        <h4 class="font-bold text-sm truncate">${i.name}</h4>
+                        <p class="text-xs text-[#939B62] font-black">TWD ${Number(i.price).toLocaleString()}</p>
+                    </div>
+                    <div class="absolute top-2 right-2 flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        ${!i.isDeleted ? `
+                            <button onclick="window.toggleFavorite('${i.id}', ${!i.isFavorite})" class="bg-white p-2 rounded-full shadow text-[10px]">${i.isFavorite ? '❤️' : '🤍'}</button>
+                            <button onclick="window.openEdit('${i.id}')" class="bg-white p-2 rounded-full shadow text-[10px]">✏️</button>
+                            <button onclick="window.toggleStatus('${i.id}', true)" class="bg-white p-2 rounded-full shadow text-[10px]">✕</button>
+                        ` : `
+                            <button onclick="window.toggleStatus('${i.id}', false)" class="bg-white p-2 rounded-full shadow text-[10px]">♻️</button>
+                            <button onclick="window.permanentlyDelete('${i.id}')" class="bg-white p-2 rounded-full shadow text-[10px]">🗑️</button>
+                        `}
+                    </div>
+                </div>
+            `;
+            if (grid) grid.innerHTML = actives.map(card).join('') || `<p class="col-span-full text-center py-10 text-xs text-gray-400">${i18n[currentLang].no_items}</p>`;
+            if (favGrid) favGrid.innerHTML = favorites.map(card).join('') || `<p class="col-span-full text-center py-10 text-xs text-gray-400">${i18n[currentLang].no_favs}</p>`;
+            if (trash) trash.innerHTML = deletes.map(card).join('') || `<p class="col-span-full text-center py-10 text-xs text-gray-400">${i18n[currentLang].no_trash}</p>`;
+        };
+
+        function renderShareSelectionList() {
+            const list = document.getElementById('share-items-list');
+            if (!list) return;
+            const actives = allItems.filter(i => !i.isDeleted);
+            list.innerHTML = actives.map(i => `
+                <label class="flex items-center space-x-3 p-3 bg-[#F8F7F4] rounded-xl cursor-pointer">
+                    <input type="checkbox" class="share-item-checkbox" value="${i.id}">
+                    <span class="text-[10px] font-bold text-[#3D5656] flex-1 truncate">${i.name}</span>
+                </label>
+            `).join('');
+        }
+
+        document.getElementById('confirm-share-btn').onclick = async () => {
+            if (currentUser?.isAnonymous) return showShareStatus(i18n[currentLang].guest_no_share, true);
+            const targetEmail = document.getElementById('share-target-email').value.trim();
+            const checkedIds = Array.from(document.querySelectorAll('.share-item-checkbox:checked')).map(el => el.value);
+            if (!targetEmail || checkedIds.length === 0) return showShareStatus(i18n[currentLang].select_one, true);
+            
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'shares'), {
+                    senderId: currentUser.uid, senderName: currentUser.displayName || "藏家", senderEmail: currentUser.email,
+                    targetEmail: targetEmail, items: allItems.filter(i => checkedIds.includes(i.id)).map(i => ({ name: i.name, price: i.price, photo: i.photo })),
+                    timestamp: serverTimestamp()
+                });
+                showShareStatus(i18n[currentLang].share_success);
+            } catch (e) { showShareStatus(i18n[currentLang].share_fail, true); }
+        };
+
+        function showShareStatus(msg, isError = false) {
+            const el = document.getElementById('share-status');
+            el.innerText = msg; el.className = `text-center mt-3 text-[10px] font-bold ${isError ? 'text-red-500' : 'text-[#939B62]'}`;
+        }
+
+        window.switchPage = (p) => {
+            document.querySelectorAll('.page-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(`page-${p}`).classList.add('active');
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.toggle('active', btn.id === `btn-${p}`));
+        };
+
+        window.toggleStatus = async (id, status) => { await updateDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'items', id), { isDeleted: status }); };
+        window.toggleFavorite = async (id, isFav) => { await updateDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'items', id), { isFavorite: isFav }); };
+        window.permanentlyDelete = async (id) => { await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'items', id)); };
+        window.closeModal = () => { document.getElementById('item-modal').classList.remove('active'); };
+
+        document.getElementById('add-btn').onclick = () => {
+            document.getElementById('item-id').value = ""; document.getElementById('item-name').value = ""; document.getElementById('item-price').value = "";
+            document.getElementById('item-memo').value = ""; document.getElementById('img-preview').classList.add('hidden');
+            currentImgBase64 = ""; document.getElementById('item-modal').classList.add('active');
+        };
+
+        document.getElementById('file-input').onchange = (e) => {
+            const f = e.target.files[0]; if (!f) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                currentImgBase64 = ev.target.result;
+                const p = document.getElementById('img-preview'); p.src = currentImgBase64; p.classList.remove('hidden');
+            };
+            reader.readAsDataURL(f);
+        };
+
+        document.getElementById('save-item-btn').onclick = async () => {
+            const id = document.getElementById('item-id').value;
+            const data = {
+                name: document.getElementById('item-name').value || "未命名", price: document.getElementById('item-price').value || 0,
+                memo: document.getElementById('item-memo').value, category: document.getElementById('item-cat').value,
+                photo: currentImgBase64, isDeleted: false, updatedAt: serverTimestamp()
+            };
+            if (id) await updateDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'items', id), data);
+            else await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'items'), { ...data, createdAt: serverTimestamp(), isFavorite: false });
+            window.closeModal();
+        };
+
+        window.openEdit = (id) => {
+            const item = allItems.find(i => i.id === id); if (!item) return;
+            document.getElementById('item-id').value = id; document.getElementById('item-name').value = item.name;
+            document.getElementById('item-price').value = item.price; document.getElementById('item-memo').value = item.memo;
+            document.getElementById('item-cat').value = item.category || '其他';
+            if (item.photo) { const p = document.getElementById('img-preview'); p.src = item.photo; p.classList.remove('hidden'); currentImgBase64 = item.photo; }
+            document.getElementById('item-modal').classList.add('active');
+        };
+    </script>
+</body>
+</html>
